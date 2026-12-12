@@ -1,7 +1,7 @@
 name: record-submission
 
-# 学生通过 Issue Form 登记作业仓库 → 自动校验、打标签、回一条清单。
-# 助教看本仓库的 Issues 列表 = 全班提交台账。
+# 学生用 Issue Form 登记 → 自动校验、打标签、回清单。
+# 还没仓库的，标签打 待建仓库，助教跑 tools/provision-students.ps1 批量建好并把链接回在这条 Issue 里。
 
 on:
   issues:
@@ -29,6 +29,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           OK: ${{ steps.p.outputs.ok }}
+          NEEDS_REPO: ${{ steps.p.outputs.needs_repo }}
           STUDENT_ID: ${{ steps.p.outputs.student_id }}
           STUDENT_NAME: ${{ steps.p.outputs.name }}
           USERNAME: ${{ steps.p.outputs.username }}
@@ -38,6 +39,7 @@ jobs:
         with:
           script: |
             const ok = process.env.OK === 'true';
+            const needsRepo = process.env.NEEDS_REPO === 'true';
             const errors = (process.env.ERRORS || '').trim();
             const id = process.env.STUDENT_ID || '';
             const name = process.env.STUDENT_NAME || '';
@@ -46,59 +48,53 @@ jobs:
             const hasId = process.env.NAME_HAS_ID === 'true';
 
             const labels = ['submission'];
-            if (ok) labels.push('已登记'); else labels.push('需要修改');
+            if (!ok) labels.push('需要修改');
+            else if (needsRepo) labels.push('待建仓库');
+            else labels.push('已登记');
 
-            // 确保标签存在
-            for (const name of labels) {
+            const colors = { 'submission': '1d76db', '已登记': '0e8a16', '需要修改': 'd93f0b', '待建仓库': 'fbca04' };
+            for (const label of labels) {
               try {
-                await github.rest.issues.getLabel({ owner: context.repo.owner, repo: context.repo.repo, name });
+                await github.rest.issues.getLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label });
               } catch (e) {
                 if (e.status === 404) {
                   await github.rest.issues.createLabel({
-                    owner: context.repo.owner, repo: context.repo.repo,
-                    name, color: name === '需要修改' ? 'd93f0b' : '0e8a16',
+                    owner: context.repo.owner, repo: context.repo.repo, name: label, color: colors[label] || 'ededed',
                   });
                 }
               }
             }
 
+            const table = [
+              '| 项 | 值 |',
+              '| --- | --- |',
+              `| 学号 | ${id} |`,
+              `| 姓名 | ${name} |`,
+              `| GitHub | @${user} |`,
+              `| 作业仓库 | ${repo || '（待建）'} |`,
+            ].join('\n');
+
             let body;
             if (!ok) {
               const list = errors.split('\n').filter(Boolean).map(e => `- ${e}`).join('\n');
+              body = ['### 还差一点 ❌', '', list || '- 表单填写不完整', '',
+                '**改法**：点右上角 `Edit` 补上，保存后我会自动重新检查。', '', table].join('\n');
+            } else if (needsRepo) {
               body = [
-                '### 还差一点 ❌',
+                '### 已收到 ✅ 仓库由助教建', '', table, '',
+                '你的作业仓库会由助教从模板生成（**private**，归组织所有，助教能看你的代码和分数），',
+                '建好后**链接会回在这条 Issue 里**，通常 24 小时内。',
                 '',
-                list || '- 表单填写不完整',
-                '',
-                '**改法**：点右上角 `Edit` 把空补上，保存后我会自动重新检查。',
-                '',
-                '> 一键生成仓库的链接：https://github.com/HITMA2026/embedded-training/generate',
+                '收到链接后：`git clone` → 改 `lesson01_blink/lesson01_blink.ino` → `git push`。',
+                '然后打开仓库的 **Actions** 看 `build`（编译）和 `Autograding`（分数）。',
               ].join('\n');
             } else {
-              const warn = hasId ? [] : [
-                '',
-                '> ⚠️ 你的仓库名里没找到学号。GitHub 允许改名（Settings → Rename），改名后**记得回来编辑这条 Issue** 更新链接，否则助教按学号找不到。',
-              ];
-              body = [
-                '### 已登记 ✅',
-                '',
-                '| 项 | 值 |',
-                '| --- | --- |',
-                `| 学号 | ${id} |`,
-                `| 姓名 | ${name} |`,
-                `| GitHub | @${user} |`,
-                `| 作业仓库 | ${repo} |`,
-                ...warn,
-                '',
-                '---',
-                '',
+              const warn = hasId ? [] : ['', '> ⚠️ 仓库名里没找到学号。改名后（Settings → Rename）记得回来 `Edit` 更新链接，否则助教按学号找不到。'];
+              body = ['### 已登记 ✅', '', table, ...warn, '', '---', '',
                 '**接下来**：在你的仓库里改代码 → `git push` → 打开仓库的 **Actions** 标签',
-                '',
-                '1. `build` = 编译检查（红了就是编译不过，点进去看错误行）',
+                '', '1. `build` = 编译检查（红了就是编译不过，点进去看错误行）',
                 '2. `GitHub Classroom Workflow` = 自动评分（点 Autograding 看每项 ✓/✗ 和总分）',
-                '',
-                '分数不满意就改，改完再 push，可以反复刷。**不用再回来登记。**',
-              ].join('\n');
+                '', '分数不满意就改，改完再 push，可以反复刷。**不用再回来登记。**'].join('\n');
             }
 
             await github.rest.issues.createComment({
