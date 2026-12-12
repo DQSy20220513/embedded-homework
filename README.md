@@ -6,19 +6,7 @@
 
 ## 学生：怎么交作业（两步，5 分钟）
 
-### 第一步：生出一个属于你自己的仓库（点这个链接）
-
-👉 **<https://github.com/HITMA2026/embedded-training/generate>**
-
-- Repository name 填 `embedded-2026-学号`（例：`embedded-2026-2023000001`），**必须带学号**，助教按这个找你的作业；
-- Owner 保持你自己的账号即可；
-- **Private** 建议勾上（选 Public 也没问题，但别人能看到你的代码）；
-- 点 **Create repository from template**。
-
-生成后仓库里已经有三周作业目录（`lesson01_blink` / `lesson02_serial` / `lesson03_servo`）、
-自动编译和自动评分也一并带来了。**你把这块内存下来**，以后每次都在这个仓库里改。
-
-### 第二步：登记（点这个链接，填 4 个空）
+### 第一步：登记（点这个链接，填 3 个空）
 
 👉 **<https://github.com/HITMA2026/embedded-homework/issues/new?template=submit.yml>**
 
@@ -27,15 +15,25 @@
 | 学号 | `2023000001` |
 | 姓名 | 张三 |
 | GitHub 用户名 | `zhangsan` |
-| 作业仓库链接 | `https://github.com/zhangsan/embedded-2026-2023000001` |
 
-提交后机器人会自动打标签并回复你"已登记"，助教就能看到你的作业了。
+提交后机器人会马上回你一条"已收到"，**助教帮你建好私有的作业仓库**，链接回在同一条 Issue 里（通常 24 小时内）。
 
-> 不想在公开的地方写学号？那就直接把上面 4 个信息发到群里给助教，一样的。
+> 你想自己建也行：点 <https://github.com/HITMA2026/embedded-training/generate> 生成仓库，
+> 名字填 `embedded-2026-学号`，然后在表单第 4 项把链接填进去。
+
+### 第二步：拿到仓库后 clone，写代码，push
+
+```bash
+git clone https://github.com/HITMA2026/embedded-2026-学号.git
+cd embedded-2026-学号
+```
+
+仓库里已经有三周作业目录（`lesson01_blink` / `lesson02_serial` / `lesson03_servo`），
+编译检查和自动评分也一并带来了。
 
 ### 之后每周怎么交
 
-不用重新生成仓库、不用重新登记。**就在那个仓库里改对应目录的文件，然后 commit + push**：
+不用重新登记、不用新建仓库。**就在那个仓库里改对应目录的文件，然后 commit + push**：
 
 ```bash
 git add .
